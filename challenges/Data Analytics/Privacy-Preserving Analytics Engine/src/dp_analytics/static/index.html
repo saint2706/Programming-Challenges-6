@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Privacy-Preserving Analytics Engine</title>
+  <style>
+    body { font-family: system-ui, -apple-system, sans-serif; max-width: 960px; margin: 2rem auto; padding: 0 1rem; color: #1f2937; }
+    textarea { width: 100%; font-family: ui-monospace, monospace; padding: 0.6rem; border: 1px solid #d1d5db; border-radius: 6px; }
+    .row { display: flex; gap: 1rem; flex-wrap: wrap; margin: 0.75rem 0; align-items: center; }
+    button { background: #111827; color: #fff; border: 0; padding: 0.5rem 1rem; border-radius: 6px; cursor: pointer; }
+    pre { background: #f3f4f6; padding: 0.75rem; border-radius: 6px; overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; margin-top: 1rem; }
+    th, td { border: 1px solid #e5e7eb; padding: 0.4rem 0.6rem; text-align: left; }
+    .err { color: #b91c1c; font-weight: 600; }
+  </style>
+</head>
+<body>
+  <h1>Privacy-Preserving Analytics Engine</h1>
+  <p id="budget-line">Loading budget...</p>
+  <textarea id="sql-input" rows="3">SELECT region, COUNT(*) AS orders, SUM(amount) AS revenue FROM orders GROUP BY region</textarea>
+  <div class="row">
+    <label>Epsilon: <input id="eps-input" type="number" step="0.1" value="1.0" min="0.05" max="10" /></label>
+    <label>Mechanism:
+      <select id="mech-input">
+        <option value="laplace">Laplace</option>
+        <option value="discrete_laplace">Discrete Laplace</option>
+        <option value="gaussian">Gaussian (zCDP)</option>
+      </select>
+    </label>
+    <button id="run-btn" type="button">Run DP Query</button>
+  </div>
+  <p id="status" class="err"></p>
+  <div id="table-wrap"></div>
+  <h3>Rewritten User-Bounded SQL</h3>
+  <pre id="rewritten-sql"></pre>
+  <script>
+    async function refreshBudget() {
+      const res = await fetch('/api/budget/orders');
+      if (!res.ok) return;
+      const b = await res.json();
+      document.getElementById('budget-line').textContent =
+        `Dataset: ${b.dataset} | Mode: ${b.accounting_mode} | Spent: ${b.epsilon_spent.toFixed(4)} / ${b.epsilon_cap} eps | Queries: ${b.query_count}`;
+    }
+
+    function renderTable(cols, rows) {
+      const wrap = document.getElementById('table-wrap');
+      wrap.replaceChildren();
+      if (!rows.length) {
+        const p = document.createElement('p');
+        p.textContent = 'No rows returned (all partitions below stability threshold).';
+        wrap.appendChild(p);
+        return;
+      }
+      const tbl = document.createElement('table');
+      const thead = document.createElement('thead');
+      const hr = document.createElement('tr');
+      for (const c of cols) {
+        const th = document.createElement('th');
+        th.textContent = String(c);
+        hr.appendChild(th);
+      }
+      thead.appendChild(hr);
+      tbl.appendChild(thead);
+
+      const tbody = document.createElement('tbody');
+      for (const r of rows) {
+        const tr = document.createElement('tr');
+        for (const c of cols) {
+          const td = document.createElement('td');
+          td.textContent = String(r[c] ?? '');
+          tr.appendChild(td);
+        }
+        tbody.appendChild(tr);
+      }
+      tbl.appendChild(tbody);
+      wrap.appendChild(tbl);
+    }
+
+    document.getElementById('run-btn').addEventListener('click', async () => {
+      const status = document.getElementById('status');
+      status.textContent = '';
+      const payload = {
+        sql: document.getElementById('sql-input').value,
+        epsilon: parseFloat(document.getElementById('eps-input').value),
+        mechanism: document.getElementById('mech-input').value,
+      };
+      const res = await fetch('/api/query', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        status.textContent = data.detail || 'Query failed';
+        return;
+      }
+      renderTable(data.columns, data.rows);
+      document.getElementById('rewritten-sql').textContent = data.rewritten_sql;
+      await refreshBudget();
+    });
+
+    refreshBudget();
+  </script>
+</body>
+</html>

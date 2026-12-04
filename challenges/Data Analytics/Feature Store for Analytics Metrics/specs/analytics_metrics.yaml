@@ -1,0 +1,101 @@
+metrics:
+  - name: net_revenue_7d
+    version: 1
+    description: "7-day rolling gross order revenue (v1)"
+    entity: region
+    grain: day
+    window_days: 7
+    source: orders
+    aggregation: sum
+    value_column: gross_amount
+    filters: []
+
+  - name: net_revenue_7d
+    version: 2
+    description: "7-day rolling net revenue after refunds and chargebacks (v2)"
+    entity: region
+    grain: day
+    window_days: 7
+    source: orders
+    aggregation: sum
+    value_column: net_amount
+    filters:
+      - column: status
+        op: not_in
+        value: ["cancelled"]
+
+  - name: active_accounts_7d
+    version: 1
+    description: "7-day rolling active accounts across all events including pageviews (v1)"
+    entity: global
+    grain: day
+    window_days: 7
+    source: events
+    aggregation: count_distinct
+    value_column: account_id
+    filters: []
+
+  - name: active_accounts_7d
+    version: 2
+    description: "7-day rolling active accounts performing product actions (v2)"
+    entity: global
+    grain: day
+    window_days: 7
+    source: events
+    aggregation: count_distinct
+    value_column: account_id
+    filters:
+      - column: event_type
+        op: in
+        value: ["checkout", "api_call", "export"]
+
+  - name: daily_aov
+    version: 1
+    description: "Daily gross average order value (v1)"
+    entity: global
+    grain: day
+    window_days: 1
+    source: orders
+    aggregation: avg
+    value_column: gross_amount
+    filters: []
+
+  - name: daily_aov
+    version: 2
+    description: "Daily net average order value excluding refunded/cancelled orders (v2)"
+    entity: global
+    grain: day
+    window_days: 1
+    source: orders
+    aggregation: avg
+    value_column: net_amount
+    filters:
+      - column: status
+        op: "="
+        value: "completed"
+
+  - name: checkout_per_session_7d
+    version: 1
+    description: "7-day rolling ratio of qualified events per total events (v1)"
+    entity: plan
+    grain: day
+    window_days: 7
+    source: events
+    aggregation: ratio
+    numerator_column: is_qualified
+    denominator_column: is_qualified
+    filters: []
+
+  - name: checkout_per_session_7d
+    version: 2
+    description: "7-day rolling qualified event rate excluding bot/pageview noise (v2)"
+    entity: plan
+    grain: day
+    window_days: 7
+    source: events
+    aggregation: avg
+    value_column: is_qualified
+    filters:
+      - column: event_type
+        op: "!="
+        value: "bot_ping"
