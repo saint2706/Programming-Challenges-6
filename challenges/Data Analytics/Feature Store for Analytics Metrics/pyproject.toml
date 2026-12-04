@@ -1,0 +1,26 @@
+[project]
+name = "feature-store-for-analytics-metrics"
+version = "0.1.0"
+description = "Bi-temporal feature store for versioned, time-travel-queryable analytics metrics."
+requires-python = ">=3.12"
+dependencies = [
+    "duckdb>=2.0.0",
+    "fastapi[standard]>=0.163.1",
+    "pyyaml>=6.0.2",
+]
+
+[project.scripts]
+metric-store = "metric_store.cli:main"
+
+[build-system]
+requires = ["uv_build>=0.12.23,<0.14.0"]
+build-backend = "uv_build"
+
+[tool.uv.build-backend]
+module-name = "metric_store"
+
+[dependency-groups]
+dev = [
+    "httpx>=0.28.0",
+    "pytest>=9.2.0",
+]

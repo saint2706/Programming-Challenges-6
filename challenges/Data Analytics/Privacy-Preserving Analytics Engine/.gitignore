@@ -1,0 +1,4 @@
+data/
+*.duckdb*
+*.sqlite*
+*.db

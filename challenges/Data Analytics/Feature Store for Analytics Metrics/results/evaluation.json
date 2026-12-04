@@ -1,0 +1,45 @@
+{
+    "dataset": {
+        "order_log_rows": 6042,
+        "event_log_rows": 16200,
+        "registered_metric_versions": 8
+    },
+    "snapshot_parity": {
+        "snapshots_materialized": [
+            "net_revenue_7d_v2_9a2f664f7c35_2e3c89",
+            "active_accounts_7d_v2_e38b66042fad_547b0a"
+        ],
+        "live_ms": 83.457,
+        "snapshot_ms": 105.894,
+        "max_parity_diff": 0.0
+    },
+    "time_travel_diffs": {
+        "net_revenue_7d_v2": {
+            "late_arrivals": 68,
+            "revisions": 67,
+            "changed_points": 57,
+            "max_abs_drift": 2637.63
+        },
+        "active_accounts_7d_v2": {
+            "late_arrivals": 122,
+            "revisions": 0,
+            "changed_points": 5,
+            "max_abs_drift": 14.0
+        }
+    },
+    "version_diffs_frozen_as_of": {
+        "net_revenue_7d_v1_vs_v2": {
+            "mean_delta": -1111.637283,
+            "max_abs_delta": 5484.68
+        },
+        "active_accounts_7d_v1_vs_v2": {
+            "mean_delta": -98.804348,
+            "max_abs_delta": 125.0
+        },
+        "daily_aov_v1_vs_v2": {
+            "mean_delta": -9.679792,
+            "max_abs_delta": 20.445453
+        }
+    },
+    "immutability_enforced": true
+}

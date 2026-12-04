@@ -1,0 +1,29 @@
+[project]
+name = "privacy-preserving-analytics-engine"
+version = "0.1.0"
+description = "Differential privacy SQL query rewriter, budget ledger, and OpenDP cross-checked analytics engine."
+requires-python = ">=3.12"
+dependencies = [
+    "duckdb>=2.0.0",
+    "fastapi[standard]>=0.163.1",
+    "numpy>=2.0.0",
+    "opendp>=0.16.0",
+    "scipy>=1.14.0",
+    "sqlglot>=30.0.0",
+]
+
+[project.scripts]
+dp-analytics = "dp_analytics.cli:main"
+
+[build-system]
+requires = ["uv_build>=0.12.23,<0.14.0"]
+build-backend = "uv_build"
+
+[tool.uv.build-backend]
+module-name = "dp_analytics"
+
+[dependency-groups]
+dev = [
+    "httpx>=0.28.0",
+    "pytest>=9.2.0",
+]

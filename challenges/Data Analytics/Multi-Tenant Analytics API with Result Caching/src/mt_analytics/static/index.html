@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Multi-Tenant Analytics API</title>
+  <style>
+    body { font-family: system-ui, -apple-system, sans-serif; max-width: 960px; margin: 2rem auto; padding: 0 1rem; color: #1f2937; }
+    textarea, input { font-family: ui-monospace, monospace; padding: 0.5rem; border: 1px solid #d1d5db; border-radius: 6px; }
+    textarea { width: 100%; }
+    .row { display: flex; gap: 1rem; flex-wrap: wrap; margin: 0.75rem 0; align-items: center; }
+    button { background: #111827; color: #fff; border: 0; padding: 0.5rem 1rem; border-radius: 6px; cursor: pointer; }
+    pre { background: #f3f4f6; padding: 0.75rem; border-radius: 6px; overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; margin-top: 1rem; }
+    th, td { border: 1px solid #e5e7eb; padding: 0.4rem 0.6rem; text-align: left; }
+    .err { color: #b91c1c; font-weight: 600; }
+  </style>
+</head>
+<body>
+  <h1>Multi-Tenant Analytics API</h1>
+  <div class="row">
+    <label>Bearer Token: <input id="token-input" type="text" value="acme-secret-key-1234" size="28" /></label>
+    <button id="stats-btn" type="button">Load Tenant Stats</button>
+  </div>
+  <pre id="stats-box"></pre>
+  <textarea id="sql-input" rows="3">SELECT region, COUNT(*) AS orders, SUM(revenue) AS rev FROM orders GROUP BY region</textarea>
+  <div class="row">
+    <label><input id="bypass-input" type="checkbox" /> Bypass Cache</label>
+    <button id="run-btn" type="button">Execute Query</button>
+  </div>
+  <p id="status" class="err"></p>
+  <p id="meta-line"></p>
+  <div id="table-wrap"></div>
+  <h3>Executed SQL</h3>
+  <pre id="exec-sql"></pre>
+  <script>
+    function authHeaders() {
+      return {
+        'Content-Type': 'application/json',
+        'Authorization': 'Bearer ' + document.getElementById('token-input').value.trim(),
+      };
+    }
+
+    function renderTable(cols, rows) {
+      const wrap = document.getElementById('table-wrap');
+      wrap.replaceChildren();
+      const tbl = document.createElement('table');
+      const thead = document.createElement('thead');
+      const hr = document.createElement('tr');
+      for (const c of cols) {
+        const th = document.createElement('th');
+        th.textContent = String(c);
+        hr.appendChild(th);
+      }
+      thead.appendChild(hr);
+      tbl.appendChild(thead);
+      const tbody = document.createElement('tbody');
+      for (const r of rows) {
+        const tr = document.createElement('tr');
+        for (const c of cols) {
+          const td = document.createElement('td');
+          td.textContent = String(r[c] ?? '');
+          tr.appendChild(td);
+        }
+        tbody.appendChild(tr);
+      }
+      tbl.appendChild(tbody);
+      wrap.appendChild(tbl);
+    }
+
+    document.getElementById('stats-btn').addEventListener('click', async () => {
+      const res = await fetch('/api/stats', { headers: authHeaders() });
+      const data = await res.json();
+      document.getElementById('stats-box').textContent = JSON.stringify(data, null, 2);
+    });
+
+    document.getElementById('run-btn').addEventListener('click', async () => {
+      const status = document.getElementById('status');
+      status.textContent = '';
+      const res = await fetch('/api/query', {
+        method: 'POST',
+        headers: authHeaders(),
+        body: JSON.stringify({
+          sql: document.getElementById('sql-input').value,
+          bypass_cache: document.getElementById('bypass-input').checked,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        status.textContent = data.detail || 'Error';
+        return;
+      }
+      document.getElementById('meta-line').textContent =
+        `Tenant: ${data.tenant_id} | Cache: ${data.cache_status} | Path: ${data.execution_path} | Latency: ${data.latency_ms} ms`;
+      renderTable(data.columns, data.rows);
+      document.getElementById('exec-sql').textContent = data.executable_sql;
+    });
+  </script>
+</body>
+</html>

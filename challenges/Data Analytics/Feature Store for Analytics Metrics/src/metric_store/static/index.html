@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Feature Store for Analytics Metrics</title>
+  <style>
+    body { font-family: system-ui, -apple-system, sans-serif; max-width: 980px; margin: 2rem auto; padding: 0 1rem; color: #1f2937; }
+    .row { display: flex; gap: 0.75rem; flex-wrap: wrap; margin: 0.75rem 0; align-items: center; }
+    input, select { padding: 0.4rem 0.5rem; border: 1px solid #d1d5db; border-radius: 6px; }
+    button { background: #111827; color: #fff; border: 0; padding: 0.5rem 1rem; border-radius: 6px; cursor: pointer; }
+    table { width: 100%; border-collapse: collapse; margin-top: 1rem; }
+    th, td { border: 1px solid #e5e7eb; padding: 0.4rem 0.6rem; text-align: left; }
+    svg { width: 100%; height: 200px; border: 1px solid #e5e7eb; border-radius: 6px; margin-top: 1rem; }
+    .err { color: #b91c1c; font-weight: 600; }
+  </style>
+</head>
+<body>
+  <h1>Feature Store for Analytics Metrics</h1>
+  <div class="row">
+    <label>Metric: <select id="metric-sel"></select></label>
+    <label>Start: <input id="start-in" type="text" value="2026-01-01" size="11" /></label>
+    <label>End: <input id="end-in" type="text" value="2026-02-15" size="11" /></label>
+    <label>As-Of A: <input id="asof-a" type="text" value="2026-01-31T00:00:00" size="20" /></label>
+    <label>As-Of B: <input id="asof-b" type="text" value="2026-02-20T00:00:00" size="20" /></label>
+    <button id="diff-btn" type="button">Compare Time-Travel</button>
+  </div>
+  <p id="summary"></p>
+  <p id="err" class="err"></p>
+  <div id="chart-wrap"></div>
+  <div id="table-wrap"></div>
+  <script>
+    async function loadMetrics() {
+      const res = await fetch('/api/metrics');
+      const items = await res.json();
+      const sel = document.getElementById('metric-sel');
+      sel.replaceChildren();
+      for (const m of items) {
+        const opt = document.createElement('option');
+        opt.value = JSON.stringify({ name: m.name, version: m.version });
+        opt.textContent = `${m.name} v${m.version} (${m.entity}, ${m.window_days}d)`;
+        sel.appendChild(opt);
+      }
+    }
+
+    function renderChart(rows) {
+      const wrap = document.getElementById('chart-wrap');
+      wrap.replaceChildren();
+      const valid = rows.filter(r => r.value_a !== null && r.value_b !== null).slice(0, 60);
+      if (!valid.length) return;
+      const svgNS = 'http://www.w3.org/2000/svg';
+      const svg = document.createElementNS(svgNS, 'svg');
+      svg.setAttribute('viewBox', '0 0 600 180');
+      const vals = valid.flatMap(r => [r.value_a, r.value_b]);
+      const minV = Math.min(...vals);
+      const maxV = Math.max(...vals, minV + 1);
+      const toPts = key => valid.map((r, i) => {
+        const x = 20 + (i / Math.max(1, valid.length - 1)) * 560;
+        const y = 160 - ((r[key] - minV) / (maxV - minV)) * 140;
+        return `${x.toFixed(1)},${y.toFixed(1)}`;
+      }).join(' ');
+      for (const [key, color] of [['value_a', '#9ca3af'], ['value_b', '#2563eb']]) {
+        const pl = document.createElementNS(svgNS, 'polyline');
+        pl.setAttribute('fill', 'none');
+        pl.setAttribute('stroke', color);
+        pl.setAttribute('stroke-width', '2');
+        pl.setAttribute('points', toPts(key));
+        svg.appendChild(pl);
+      }
+      wrap.appendChild(svg);
+    }
+
+    function renderTable(rows) {
+      const wrap = document.getElementById('table-wrap');
+      wrap.replaceChildren();
+      const tbl = document.createElement('table');
+      const thead = document.createElement('thead');
+      const hr = document.createElement('tr');
+      for (const h of ['Date', 'Entity', 'As-Of A', 'As-Of B', 'Delta']) {
+        const th = document.createElement('th');
+        th.textContent = h;
+        hr.appendChild(th);
+      }
+      thead.appendChild(hr);
+      tbl.appendChild(thead);
+      const tbody = document.createElement('tbody');
+      for (const r of rows.slice(0, 100)) {
+        const tr = document.createElement('tr');
+        for (const v of [r.metric_date, r.entity_key, r.value_a, r.value_b, r.delta]) {
+          const td = document.createElement('td');
+          td.textContent = v === null ? 'null' : String(v);
+          tr.appendChild(td);
+        }
+        tbody.appendChild(tr);
+      }
+      tbl.appendChild(tbody);
+      wrap.appendChild(tbl);
+    }
+
+    document.getElementById('diff-btn').addEventListener('click', async () => {
+      const err = document.getElementById('err');
+      err.textContent = '';
+      const sel = JSON.parse(document.getElementById('metric-sel').value);
+      const params = new URLSearchParams({
+        name: sel.name,
+        version: String(sel.version),
+        start: document.getElementById('start-in').value,
+        end: document.getElementById('end-in').value,
+        as_of_a: document.getElementById('asof-a').value,
+        as_of_b: document.getElementById('asof-b').value,
+      });
+      const res = await fetch('/api/diff/time?' + params.toString());
+      const data = await res.json();
+      if (!res.ok) {
+        err.textContent = data.detail || 'Error';
+        return;
+      }
+      document.getElementById('summary').textContent =
+        `Late arrivals: ${data.late_arrivals} | Revisions: ${data.revisions} | Changed points: ${data.changed_points} | Max abs drift: ${data.max_abs_drift}`;
+      renderChart(data.rows);
+      renderTable(data.rows);
+    });
+
+    loadMetrics();
+  </script>
+</body>
+</html>
