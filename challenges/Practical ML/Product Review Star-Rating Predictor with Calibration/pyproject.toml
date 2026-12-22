@@ -13,7 +13,7 @@ dependencies = [
     "scipy>=1.18.1",
     "streamlit>=1.65.0",
     "torch>=2.14.1",
-    "transformers>=5.19.0",
+    "transformers>=5.25.0",
     "typer>=0.27.3",
 ]
 
